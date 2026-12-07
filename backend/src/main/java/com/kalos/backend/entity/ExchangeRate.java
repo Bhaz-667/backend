@@ -16,11 +16,14 @@ import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 /**
- * Historique des taux de change appliqués (ex: 1 USDT = 610 FCFA).
- * Chaque transaction fige le taux appliqué à l'instant T (voir Transaction.exchangeRateApplied)
- * pour rester auditable même si le taux évolue ensuite.
+ * Historique des taux de change appliqués (ex: 1 USDT = 583,67 XOF).
+ * Chaque transaction fige le taux appliqué à l'instant T (Transaction.exchangeRateApplied).
+ *
+ * rateDate est la date de PUBLICATION du taux chez le fournisseur (distincte de effectiveFrom,
+ * qui est l'instant de notre activation) : c'est elle qui sert à mesurer la péremption du taux.
  */
 @Entity
 @Table(
@@ -38,30 +41,32 @@ import java.time.Instant;
 @ToString(callSuper = true)
 public class ExchangeRate extends BaseAuditableEntity {
 
-    /** Devise de base, ex: "USDT". */
     @NotBlank
     @Column(name = "base_currency", nullable = false, length = 10)
     private String baseCurrency;
 
-    /** Devise cible, ex: "XOF" (code ISO du FCFA). */
     @NotBlank
     @Column(name = "quote_currency", nullable = false, length = 10)
     private String quoteCurrency;
 
-    /** Taux de change : 1 unité de baseCurrency = rate unités de quoteCurrency. */
+    /** 1 unité de baseCurrency = rate unités de quoteCurrency. */
     @NotNull
     @Positive
     @Column(name = "rate", nullable = false, precision = 19, scale = 6)
     private BigDecimal rate;
 
-    /** Source du taux (ex: "TATUM", "MANUAL_ADMIN", "BINANCE_ORACLE"). */
+    /** Source du taux (ex: "FRANKFURTER", "MANUAL_ADMIN"). */
     @NotBlank
     @Column(name = "source", nullable = false, length = 50)
     private String source;
 
-    /** Marge/spread appliquée par KALOS sur le taux brut du marché, en pourcentage (ex: 0.015 = 1.5%). */
     @Column(name = "spread_margin", precision = 6, scale = 4)
     private BigDecimal spreadMargin;
+
+    /** Date de publication du taux chez le fournisseur ; base de la règle de fraîcheur. */
+    @NotNull
+    @Column(name = "rate_date", nullable = false)
+    private LocalDate rateDate;
 
     @NotNull
     @Column(name = "effective_from", nullable = false)
@@ -71,7 +76,6 @@ public class ExchangeRate extends BaseAuditableEntity {
     @Column(name = "effective_to")
     private Instant effectiveTo;
 
-    /** Un seul taux actif par paire de devises à un instant donné (contrôle applicatif + index). */
     @NotNull
     @Column(name = "is_active", nullable = false)
     @Builder.Default

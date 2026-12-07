@@ -1,7 +1,6 @@
 package com.kalos.backend.dto.response;
 
 import com.kalos.backend.enums.CryptoNetworkCode;
-
 import java.math.BigDecimal;
 
 /**
@@ -11,8 +10,8 @@ public record CryptoNetworkResponse(
         CryptoNetworkCode networkCode,
         String displayName,
         BigDecimal estimatedNetworkFee,
-        BigDecimal minDepositUsdt,
-        BigDecimal maxDepositUsdt,
+        long minAmountFcfa,
+        long maxAmountFcfa,
         Integer confirmationsRequired,
         Boolean isActive
 ) {

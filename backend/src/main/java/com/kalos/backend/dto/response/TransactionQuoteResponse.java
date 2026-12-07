@@ -5,9 +5,9 @@ import com.kalos.backend.enums.CryptoNetworkCode;
 import java.math.BigDecimal;
 
 /**
- * Résultat de la simulation : ce que l'utilisateur verra avant de valider (montant USDT
- * à déposer, taux appliqué, frais réseau estimés, commission). Purement indicatif :
- * les valeurs réelles ne sont figées qu'à l'initiation.
+ * Résultat de la simulation. Commission réintroduite (V5, 1%) : netPayoutFcfa = amountFcfa -
+ * commissionFcfa. L'équivalent USDT de la commission (commissionUsdt) reste un détail de
+ * comptabilité interne, non exposé ici.
  */
 public record TransactionQuoteResponse(
         BigDecimal amountFcfa,

@@ -5,6 +5,8 @@ import org.springframework.http.HttpStatus;
 public class SystemConfigNotFoundException extends KalosBusinessException {
 
     public SystemConfigNotFoundException(String key) {
-        super("Paramètre système obligatoire introuvable en base : " + key, HttpStatus.INTERNAL_SERVER_ERROR);
+        super("SYSTEM_CONFIG_NOT_FOUND",
+                "Paramètre système obligatoire introuvable en base : " + key,
+                HttpStatus.INTERNAL_SERVER_ERROR);
     }
 }

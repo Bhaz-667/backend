@@ -5,6 +5,6 @@ import org.springframework.http.HttpStatus;
 public class BlacklistedEntityException extends KalosBusinessException {
 
     public BlacklistedEntityException(String message) {
-        super(message, HttpStatus.FORBIDDEN);
+        super("BLACKLISTED_ENTITY", message, HttpStatus.FORBIDDEN);
     }
 }

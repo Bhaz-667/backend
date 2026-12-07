@@ -1,22 +1,22 @@
 package com.kalos.backend.enums;
 
-/**
- * Comptes internes utilisés dans le grand livre KALOS.
- * Permet de tracer précisément où va chaque mouvement de fonds.
- */
+/** Comptes internes du grand livre KALOS. */
 public enum LedgerAccountCode {
-    /** Compte de détention des USDT reçus des utilisateurs (wallet de collecte). */
+    /** Compte de détention des USDT (dépôts reçus, retraits envoyés). */
     USDT_HOLDING,
 
-    /** Compte de sortie représentant les versements Mobile Money effectués. */
+    /** Versements Mobile Money effectués (Flux 1). */
     FCFA_PAYOUT,
 
-    /** Compte de revenu : commission KALOS prélevée sur chaque transaction. */
+    /** FCFA encaissés via Mobile Money (Flux 2). */
+    FCFA_COLLECTION,
+
+    /** Commission KALOS (1 %, bidirectionnelle). */
     COMMISSION_REVENUE,
 
-    /** Compte de frais réseau blockchain supportés par KALOS. */
+    /** Frais réseau blockchain supportés par KALOS. */
     NETWORK_FEE_EXPENSE,
 
-    /** Compte de remboursement en cas d'échec après dépôt confirmé. */
+    /** Créance de remboursement envers l'utilisateur (USDT pour le Flux 1, XOF pour le Flux 2). */
     REFUND_PAYABLE
 }

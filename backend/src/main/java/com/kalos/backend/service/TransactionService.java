@@ -8,16 +8,19 @@ import com.kalos.backend.dto.response.TransactionStatusResponse;
 
 public interface TransactionService {
 
-    /** Simulation en temps réel (étape "Saisie" du flux Send Money) — aucune persistance. */
     TransactionQuoteResponse computeQuote(TransactionQuoteRequest request);
 
-    /** Crée la transaction, attribue l'adresse de dépôt et fige le taux (étape "Validation"). */
     TransactionInitiationResponse initiateTransaction(
             InitiateTransactionRequest request,
             String originIpAddress,
             String userAgent
     );
 
-    /** Consultation de l'avancement par référence, pour le polling côté mobile. */
     TransactionStatusResponse getStatusByReference(String reference);
+
+    /**
+     * Fait passer en EXPIRED toute transaction AWAITING_DEPOSIT dont la date limite de dépôt
+     * est dépassée. Appelé par le job planifié (Étape 8). Retourne le nombre de transactions expirées.
+     */
+    int expireStaleAwaitingDepositTransactions();
 }

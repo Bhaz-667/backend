@@ -1,0 +1,11 @@
+kalos:
+  # ... conservez vos blocs existants (coinpayments, paydunya, etc.) ...
+
+  admin:
+    jwt-secret-base64: a2Fsb3MtdGVzdC1vbmx5LWp3dC1zZWNyZXQtMDEyMzQ1Njc4OS1hYmNkZWZnaGlq
+    totp-encryption-key-base64: a2Fsb3MtdGVzdC1vbmx5LXRvdHAta2V5LTAxMjM0NTY=
+    bootstrap: { email: "", password: "" }
+    operations:
+      stuck-processing-threshold: 30m
+    monitoring:
+      balance-cache-ttl: 0s

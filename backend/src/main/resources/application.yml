@@ -1,0 +1,121 @@
+spring:
+  application:
+    name: kalos-backend
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:kalos}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${SERVER_PORT:8080}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+kalos:
+  coinpayments:
+    base-url: ${COINPAYMENTS_BASE_URL:https://www.coinpayments.net/api.php}
+    public-key: ${COINPAYMENTS_PUBLIC_KEY:}
+    private-key: ${COINPAYMENTS_PRIVATE_KEY:}
+    ipn-secret: ${COINPAYMENTS_IPN_SECRET:}
+    ipn-notification-url: ${COINPAYMENTS_IPN_URL:https://api.kalos.app/api/v1/webhooks/coinpayments/ipn}
+
+  paydunya:
+    base-url: ${PAYDUNYA_BASE_URL:https://app.paydunya.com/api/v2}
+    master-key: ${PAYDUNYA_MASTER_KEY:}
+    private-key: ${PAYDUNYA_PRIVATE_KEY:}
+    public-key: ${PAYDUNYA_PUBLIC_KEY:}
+    token: ${PAYDUNYA_TOKEN:}
+    callback-url: ${PAYDUNYA_CALLBACK_URL:https://api.kalos.app/api/v1/webhooks/paydunya/callback}
+    collect-base-url: ${PAYDUNYA_COLLECT_BASE_URL:https://app.paydunya.com/api/v1}
+    collect-callback-url: ${PAYDUNYA_COLLECT_CALLBACK_URL:https://api.kalos.app/api/v1/webhooks/paydunya/collect-callback}
+    store-name: ${PAYDUNYA_STORE_NAME:KALOS}
+    collect-customer-name: ${PAYDUNYA_COLLECT_CUSTOMER_NAME:Client KALOS}
+    collect-customer-email: ${PAYDUNYA_COLLECT_CUSTOMER_EMAIL:noreply@kalos.app}
+    collect-customer-address: ${PAYDUNYA_COLLECT_CUSTOMER_ADDRESS:Lomé, Togo}
+
+  frankfurter:
+    base-url: ${FRANKFURTER_BASE_URL:https://api.frankfurter.dev}
+
+  admin:
+    jwt-secret-base64: ${KALOS_ADMIN_JWT_SECRET:}
+    totp-encryption-key-base64: ${KALOS_ADMIN_TOTP_ENCRYPTION_KEY:}
+    issuer: ${KALOS_ADMIN_ISSUER:kalos-backoffice}
+    totp-issuer-name: "KALOS Admin"
+    access-token-ttl: 15m
+    refresh-token-ttl: 8h
+    enrollment-token-ttl: 10m
+    max-failed-attempts: 5
+    lock-duration: 15m
+    totp-window: 1
+    bootstrap:
+      email: ${KALOS_ADMIN_BOOTSTRAP_EMAIL:}
+      password: ${KALOS_ADMIN_BOOTSTRAP_PASSWORD:}
+    operations:
+      stuck-processing-threshold: 30m
+    monitoring:
+      usdt-safety-threshold: 50
+      xof-safety-threshold: 50000
+      balance-cache-ttl: 30s
+      coin-codes:
+        USDT_TRC20: USDT.TRC20
+        USDT_BEP20: USDT.BEP20
+
+  rate-limit:
+    mobile:
+      capacity: 30
+      refill-tokens: 30
+      refill-period-seconds: 60
+    webhook:
+      capacity: 120
+      refill-tokens: 120
+      refill-period-seconds: 60
+    admin-auth:
+      capacity: 10
+      refill-tokens: 10
+      refill-period-seconds: 60
+    admin:
+      capacity: 120
+      refill-tokens: 120
+      refill-period-seconds: 60
+
+  idempotency-enforcement:
+    protected-paths:
+      - /api/v1/transactions
+      - /api/v1/transactions/mobile-money-to-crypto
+
+  scheduler:
+    transaction-expiration:
+      fixed-delay-ms: 60000        # 1 minute
+    idempotency-purge:
+      fixed-delay-ms: 3600000      # 1 heure
+    payment-processing-reconciliation:
+      fixed-delay-ms: 120000       # 2 minutes
+    flow2-reconciliation:
+      fixed-delay-ms: 60000        # 1 minute
+    exchange-rate-refresh:
+      cron: "0 30 17 * * *"        # tous les jours à 17h30 UTC (Frankfurter publie vers 16h CET)
+      refresh-on-startup: true     # synchronisation immédiate au démarrage
+
+logging:
+  level:
+    com.kalos.backend: INFO

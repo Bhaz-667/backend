@@ -14,6 +14,8 @@ public interface PaymentWebhookLogRepository extends JpaRepository<PaymentWebhoo
 
     List<PaymentWebhookLog> findByTransactionIdOrderByReceivedAtAsc(UUID transactionId);
 
+    List<PaymentWebhookLog> findByTransactionIdOrderByCreatedAtAsc(UUID transactionId);
+
     List<PaymentWebhookLog> findByStatusOrderByReceivedAtAsc(WebhookStatus status);
 
     long countBySourceAndStatus(WebhookSource source, WebhookStatus status);

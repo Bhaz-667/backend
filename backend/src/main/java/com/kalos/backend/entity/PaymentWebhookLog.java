@@ -1,4 +1,4 @@
- package com.kalos.backend.entity;
+package com.kalos.backend.entity;
 
 import com.kalos.backend.enums.WebhookSource;
 import com.kalos.backend.enums.WebhookStatus;
@@ -9,7 +9,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
@@ -24,9 +23,11 @@ import lombok.ToString;
 import java.time.Instant;
 
 /**
- * Journal brut et immuable de toute interaction entrante avec les API externes
- * (webhooks blockchain Tatum/Bitquery, callbacks agrégateurs FedaPay/CinetPay).
- * Pièce maîtresse de l'auditabilité : on ne modifie jamais une ligne, on n'en ajoute que.
+ * Journal brut et immuable de toute interaction entrante avec les API externes.
+ *
+ * rawPayload et httpHeaders sont des String simples (PAS @Lob), pour la même raison que
+ * SystemConfig.configValue : ce sont des colonnes TEXT PostgreSQL classiques, pas des
+ * Large Objects. @Lob y provoquait l'erreur "Large Object X n'existe pas".
  */
 @Entity
 @Table(
@@ -49,31 +50,23 @@ public class PaymentWebhookLog extends BaseAuditableEntity {
     @Column(name = "source", nullable = false, length = 20)
     private WebhookSource source;
 
-    /** Type d'événement tel que reçu du fournisseur, ex: "ADDRESS_TRANSACTION", "payout.succeeded". */
     @Column(name = "event_type", length = 100)
     private String eventType;
 
-    /** Lien vers la transaction KALOS concernée, si identifiable dès la réception. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "transaction_id")
     private Transaction transaction;
 
-    /** Corps brut intégral de la requête reçue (JSON), conservé tel quel sans transformation. */
     @NotBlank
-    @Lob
-    @Column(name = "raw_payload", nullable = false)
+    @Column(name = "raw_payload", nullable = false, columnDefinition = "TEXT")
     private String rawPayload;
 
-    /** En-têtes HTTP pertinents (signature, timestamp) sérialisés en JSON, pour audit de sécurité. */
-    @Lob
-    @Column(name = "http_headers")
+    @Column(name = "http_headers", columnDefinition = "TEXT")
     private String httpHeaders;
 
-    /** Adresse IP source de l'appel entrant. */
     @Column(name = "origin_ip_address", length = 45)
     private String originIpAddress;
 
-    /** Résultat de la vérification de signature HMAC/secret du webhook. */
     @Column(name = "signature_valid")
     private Boolean signatureValid;
 
@@ -83,7 +76,6 @@ public class PaymentWebhookLog extends BaseAuditableEntity {
     @Builder.Default
     private WebhookStatus status = WebhookStatus.RECEIVED;
 
-    /** Message d'erreur en cas d'échec de traitement, pour investigation. */
     @Column(name = "processing_error", length = 1000)
     private String processingError;
 

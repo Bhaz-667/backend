@@ -1,42 +1,70 @@
 package com.kalos.backend.enums;
 
 /**
- * Machine à états de la transaction KALOS.
- * Flux nominal :
- * PENDING -> AWAITING_DEPOSIT -> DEPOSIT_DETECTED -> DEPOSIT_CONFIRMED
- *          -> PAYMENT_PROCESSING -> COMPLETED
+ * Machine à états de la transaction KALOS (les deux flux partagent l'enum ; leurs états propres sont disjoints).
  *
- * Flux d'échec possibles à chaque étape : FAILED, EXPIRED, CANCELLED, REFUNDED.
+ * Flux 1 (Crypto -> Mobile Money) :
+ *   PENDING -> AWAITING_DEPOSIT -> DEPOSIT_DETECTED -> DEPOSIT_CONFIRMED -> PAYMENT_PROCESSING -> COMPLETED
+ *
+ * Flux 2 (Mobile Money -> Crypto) :
+ *   PENDING -> AWAITING_MOBILE_MONEY_PAYMENT -> MOBILE_MONEY_PAYMENT_DETECTED -> MOBILE_MONEY_PAYMENT_CONFIRMED
+ *           -> CRYPTO_PAYOUT_PROCESSING -> COMPLETED
+ *
+ * Règle commune : tout échec APRÈS encaissement confirmé (crypto ou FCFA) aboutit à REFUNDED, jamais à FAILED.
+ * Un paiement confirmé tardivement sur une transaction EXPIRED / CANCELLED / FAILED aboutit aussi à REFUNDED.
  */
 public enum TransactionStatus {
 
-    /** Transaction créée, en attente de génération de l'adresse de dépôt. */
     PENDING,
 
-    /** Adresse de dépôt générée et communiquée à l'utilisateur, en attente du dépôt on-chain. */
+    // --- Flux 1 ---
     AWAITING_DEPOSIT,
-
-    /** Une transaction on-chain a été détectée sur l'adresse de dépôt (mempool ou 1ère confirmation). */
     DEPOSIT_DETECTED,
-
-    /** Le nombre de confirmations requis par le réseau a été atteint. */
     DEPOSIT_CONFIRMED,
-
-    /** Le paiement Mobile Money a été déclenché auprès de l'agrégateur (FedaPay/CinetPay). */
     PAYMENT_PROCESSING,
 
-    /** Le paiement Mobile Money a été confirmé reçu par le bénéficiaire. Etat terminal (succès). */
+    // --- Flux 2 ---
+    /** Collecte créée chez PayDunya, en attente de la validation du paiement par l'utilisateur sur son téléphone. */
+    AWAITING_MOBILE_MONEY_PAYMENT,
+    /** Demande de paiement poussée sur le téléphone de l'utilisateur (paiement initié, pas encore confirmé). */
+    MOBILE_MONEY_PAYMENT_DETECTED,
+    /** Encaissement FCFA confirmé par PayDunya (relecture authentifiée). */
+    MOBILE_MONEY_PAYMENT_CONFIRMED,
+    /** Retrait USDT sortant demandé à CoinPayments. */
+    CRYPTO_PAYOUT_PROCESSING,
+
     COMPLETED,
-
-    /** Echec technique ou métier à n'importe quelle étape. Etat terminal. */
     FAILED,
-
-    /** L'utilisateur n'a pas déposé les fonds dans le délai imparti. Etat terminal. */
     EXPIRED,
-
-    /** Annulée manuellement (support/admin) avant dépôt on-chain. Etat terminal. */
     CANCELLED,
+    REFUNDED;
 
-    /** Dépôt reçu mais paiement Mobile Money impossible : remboursement crypto initié. Etat terminal. */
-    REFUNDED
+    public boolean canTransitionTo(TransactionStatus target) {
+        return switch (this) {
+            case PENDING -> target == AWAITING_DEPOSIT || target == AWAITING_MOBILE_MONEY_PAYMENT
+                    || target == FAILED || target == CANCELLED || target == EXPIRED;
+
+            case AWAITING_DEPOSIT -> target == DEPOSIT_DETECTED || target == DEPOSIT_CONFIRMED
+                    || target == EXPIRED || target == CANCELLED || target == FAILED;
+            case DEPOSIT_DETECTED -> target == DEPOSIT_CONFIRMED || target == FAILED || target == EXPIRED;
+            case DEPOSIT_CONFIRMED -> target == PAYMENT_PROCESSING || target == REFUNDED;
+            case PAYMENT_PROCESSING -> target == COMPLETED || target == REFUNDED;
+
+            case AWAITING_MOBILE_MONEY_PAYMENT -> target == MOBILE_MONEY_PAYMENT_DETECTED
+                    || target == MOBILE_MONEY_PAYMENT_CONFIRMED
+                    || target == EXPIRED || target == CANCELLED || target == FAILED;
+            case MOBILE_MONEY_PAYMENT_DETECTED -> target == MOBILE_MONEY_PAYMENT_CONFIRMED
+                    || target == FAILED || target == EXPIRED;
+            case MOBILE_MONEY_PAYMENT_CONFIRMED -> target == CRYPTO_PAYOUT_PROCESSING || target == REFUNDED;
+            case CRYPTO_PAYOUT_PROCESSING -> target == COMPLETED || target == REFUNDED;
+
+            // Paiement reçu après coup : tracé puis remboursé, jamais ignoré.
+            case EXPIRED, CANCELLED, FAILED -> target == REFUNDED;
+            case COMPLETED, REFUNDED -> false;
+        };
+    }
+
+    public boolean isTerminal() {
+        return this == COMPLETED || this == REFUNDED;
+    }
 }

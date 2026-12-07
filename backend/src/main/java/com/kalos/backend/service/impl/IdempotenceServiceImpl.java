@@ -21,17 +21,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Optional;
 
-/**
- * Implémentation critique pour un système account-less : c'est la seule protection
- * contre les doubles transactions en l'absence de session utilisateur.
- *
- * Point d'architecture important : checkAndLock, markCompleted et markFailed s'exécutent
- * chacune dans leur PROPRE transaction courte (REQUIRES_NEW), commitée immédiatement.
- * On n'utilise pas un verrou pessimiste tenu pendant toute la durée du traitement métier
- * (qui inclut potentiellement des appels réseau externes lents) : cela bloquerait
- * inutilement la base. À la place, le statut IN_PROGRESS, une fois committé, sert de
- * marqueur visible immédiatement par toute requête concurrente.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -73,7 +62,6 @@ public class IdempotenceServiceImpl implements IdempotenceService {
                         existing.getResponseBody()
                 );
             } else {
-                // FAILED : on libère la clé pour autoriser une nouvelle tentative légitime.
                 idempotencyKeyRepository.delete(existing);
             }
         }
@@ -110,5 +98,15 @@ public class IdempotenceServiceImpl implements IdempotenceService {
                     key.setStatus(IdempotencyStatus.FAILED);
                     idempotencyKeyRepository.save(key);
                 });
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int purgeExpiredKeys() {
+        int deleted = idempotencyKeyRepository.deleteAllExpired(Instant.now());
+        if (deleted > 0) {
+            log.info("Purge idempotence : {} clé(s) expirée(s) supprimée(s)", deleted);
+        }
+        return deleted;
     }
 }

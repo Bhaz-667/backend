@@ -17,7 +17,7 @@ public record TransactionQuoteRequest(
         @NotNull(message = "Le montant en FCFA est obligatoire")
         @DecimalMin(value = "100", message = "Le montant minimum autorisé est 100 FCFA")
         @DecimalMax(value = "200000", message = "Le montant maximum autorisé est 200 000 FCFA")
-        @Digits(integer = 15, fraction = 2, message = "Format de montant invalide")
+        @Digits(integer = 9, fraction = 0, message = "Le montant doit être un nombre entier de FCFA")
         BigDecimal amountFcfa,
 
         @NotNull(message = "Le réseau blockchain est obligatoire")

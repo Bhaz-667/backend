@@ -5,6 +5,6 @@ import org.springframework.http.HttpStatus;
 public class ResourceNotFoundException extends KalosBusinessException {
 
     public ResourceNotFoundException(String message) {
-        super(message, HttpStatus.NOT_FOUND);
+        super("RESOURCE_NOT_FOUND", message, HttpStatus.NOT_FOUND);
     }
 }

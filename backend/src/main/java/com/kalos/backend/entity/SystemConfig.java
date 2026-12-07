@@ -5,7 +5,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotBlank;
@@ -19,8 +18,11 @@ import lombok.ToString;
 
 /**
  * Paramètres dynamiques globaux du système, modifiables sans redéploiement.
- * Ex: MIN_TRANSACTION_AMOUNT_FCFA = 100, MAX_TRANSACTION_AMOUNT_FCFA = 200000,
- *     DEPOSIT_TIMEOUT_MINUTES = 30, COMMISSION_RATE_PERCENT = 1.5
+ *
+ * IMPORTANT : configValue est un String simple (PAS @Lob). L'annotation @Lob pousse Hibernate
+ * à utiliser l'API Large Object de PostgreSQL (OID, table pg_largeobject), incompatible avec
+ * une colonne TEXT classique telle que définie dans V1__init_schema.sql — c'était la cause
+ * exacte de l'erreur "Large Object X n'existe pas" rencontrée sur /transactions/quote.
  */
 @Entity
 @Table(
@@ -40,8 +42,7 @@ public class SystemConfig extends BaseAuditableEntity {
     private String configKey;
 
     @NotNull
-    @Lob
-    @Column(name = "config_value", nullable = false)
+    @Column(name = "config_value", nullable = false, columnDefinition = "TEXT")
     private String configValue;
 
     @NotNull
@@ -52,13 +53,11 @@ public class SystemConfig extends BaseAuditableEntity {
     @Column(name = "description", length = 500)
     private String description;
 
-    /** Empêche la modification en base d'un paramètre critique via un back-office non habilité. */
     @NotNull
     @Column(name = "is_editable", nullable = false)
     @Builder.Default
     private Boolean isEditable = true;
 
-    /** Identifiant (ex: email admin) de la dernière personne ayant modifié ce paramètre — traçabilité. */
     @Column(name = "updated_by", length = 100)
     private String updatedBy;
 }
