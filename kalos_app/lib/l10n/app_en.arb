@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appName": "KALOS",
+  "sendMoney": "Send Money",
+  "sendMoneyDesc": "Crypto to Mobile Money",
+  "payBills": "Pay Bills",
+  "payBillsDesc": "Electricity, water, telecom...",
+  "comingSoonTitle": "Coming soon",
+  "comingSoonMessage": "Bill payment is launching very soon.",
+  "ok": "OK"
+}
