@@ -1,5 +1,6 @@
 package com.kalos.backend.entity;
 
+import com.kalos.backend.enums.CryptoNetworkCode;
 import com.kalos.backend.enums.MobileMoneyOperator;
 import com.kalos.backend.enums.PayoutAggregator;
 import com.kalos.backend.enums.TransactionDirection;
@@ -14,6 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotNull;
@@ -52,7 +54,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString(callSuper = true, exclude = {"ledgerEntries", "webhookLogs"})
+@ToString(callSuper = true, exclude = {"cryptoNetwork", "ledgerEntries", "webhookLogs"})
 public class Transaction extends BaseAuditableEntity {
 
     @Column(name = "reference", nullable = false, length = 20)
@@ -205,4 +207,9 @@ public class Transaction extends BaseAuditableEntity {
     @OneToMany(mappedBy = "transaction", fetch = FetchType.LAZY, cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<PaymentWebhookLog> webhookLogs = new ArrayList<>();
+
+    @Transient
+    public CryptoNetworkCode getCryptoNetworkCode() {
+        return cryptoNetwork != null ? cryptoNetwork.getNetworkCode() : null;
+    }
 }

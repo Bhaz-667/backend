@@ -1,5 +1,6 @@
 package com.kalos.backend.service.impl;
 
+import com.kalos.backend.config.CoinPaymentsProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -53,6 +54,7 @@ public class TransactionWebhookProcessingServiceImpl implements TransactionWebho
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final CoinPaymentsProperties coinPaymentsProperties;
 
     // ------------------------------------------------------------------ résultats internes
 
@@ -128,7 +130,7 @@ public class TransactionWebhookProcessingServiceImpl implements TransactionWebho
             if (statusCode < 0 || !complete) {
                 return IpnResult.ignored("Notification sans dépôt confirmé sur transaction " + current);
             }
-            BigDecimal received = receivedUsdt(p);
+            BigDecimal received = receivedUsdt(p, t);
             if (received == null) {
                 return IpnResult.review("Dépôt tardif sur transaction " + current + " : montant/devise illisibles");
             }
@@ -159,7 +161,7 @@ public class TransactionWebhookProcessingServiceImpl implements TransactionWebho
             return IpnResult.processed();
         }
 
-        BigDecimal received = receivedUsdt(p);
+        BigDecimal received = receivedUsdt(p, t);
         if (received == null) {
             transactionRepository.save(t);
             return IpnResult.review("Dépôt confirmé mais montant ou devise illisibles (amount="
@@ -184,14 +186,28 @@ public class TransactionWebhookProcessingServiceImpl implements TransactionWebho
         return IpnResult.processedWithPayout(t.getReference());
     }
 
-    /** Montant reçu si la devise est bien un USDT, sinon null (revue manuelle). */
-    private BigDecimal receivedUsdt(Map<String, String> p) {
+    /** Montant reçu si la devise est bien un USDT (ou le code surchargé en local, ex. LTCT). */
+    private BigDecimal receivedUsdt(Map<String, String> p, Transaction t) {
         String currency = p.get("currency");
-        if (currency == null || !currency.toUpperCase(Locale.ROOT).startsWith("USDT")) {
+        if (currency == null || currency.isBlank()) {
+            return null;
+        }
+        String upper = currency.trim().toUpperCase(Locale.ROOT);
+        String expectedCode = null;
+        if (coinPaymentsProperties.getCoinCodes() != null && t.getCryptoNetwork() != null) {
+            expectedCode = coinPaymentsProperties.getCoinCodes().get(t.getCryptoNetwork().getNetworkCode());
+        }
+        boolean matchesConfiguredCode = expectedCode != null
+                && upper.equals(expectedCode.trim().toUpperCase(Locale.ROOT));
+        if (!upper.startsWith("USDT") && !matchesConfiguredCode) {
+            return null;
+        }
+        String rawAmount = p.get("amount");
+        if (rawAmount == null || rawAmount.isBlank()) {
             return null;
         }
         try {
-            BigDecimal amount = new BigDecimal(p.get("amount").trim());
+            BigDecimal amount = new BigDecimal(rawAmount.trim());
             return amount.signum() > 0 ? amount : null;
         } catch (RuntimeException e) {
             return null;

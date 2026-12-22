@@ -22,9 +22,9 @@ public interface AdminTransactionStatsRepository extends Repository<Transaction,
 
     /** Engagements USDT Flux 2 : retraits en cours, par réseau. */
     @Query("""
-        select new com.kalos.backend.repository.stats.CommitmentRow(t.cryptoNetworkCode, sum(t.amountUsdt))
+        select new com.kalos.backend.repository.stats.CommitmentRow(t.cryptoNetwork.networkCode, sum(t.amountUsdt))
         from Transaction t where t.status = com.kalos.backend.enums.TransactionStatus.CRYPTO_PAYOUT_PROCESSING
-        group by t.cryptoNetworkCode
+        group by t.cryptoNetwork.networkCode
         """)
     List<CommitmentRow> usdtPayoutsInProgress();
 

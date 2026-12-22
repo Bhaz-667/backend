@@ -1,6 +1,7 @@
 package com.kalos.backend.client.coinpayments;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.kalos.backend.config.CoinPaymentsProperties;
 import com.kalos.backend.enums.CryptoNetworkCode;
 import com.kalos.backend.exception.ExternalProviderException;
 import com.kalos.backend.service.CryptoWithdrawalService;
@@ -17,10 +18,11 @@ import java.math.RoundingMode;
 public class CoinPaymentsCryptoWithdrawalServiceImpl implements CryptoWithdrawalService {
 
     private final CoinPaymentsClient client;
+    private final CoinPaymentsProperties properties;
 
     @Override
     public String createWithdrawal(String transactionReference, CryptoNetworkCode network, BigDecimal amountUsdt, String address) {
-        String currency = CoinPaymentsCurrencyCodeMapper.toCoinPaymentsCode(network);
+        String currency = CoinPaymentsCurrencyCodeMapper.toCoinPaymentsCode(network, properties.getCoinCodes());
         // Troncature (DOWN) : on n'envoie jamais plus que le net calculé.
         String amount = amountUsdt.setScale(6, RoundingMode.DOWN).toPlainString();
         return client.createWithdrawal(currency, amount, address, transactionReference);

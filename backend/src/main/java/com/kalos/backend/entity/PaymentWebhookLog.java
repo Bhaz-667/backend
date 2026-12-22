@@ -42,7 +42,7 @@ import java.time.Instant;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@ToString(callSuper = true, exclude = {"rawPayload"})
+@ToString(callSuper = true, exclude = {"transaction", "rawPayload", "httpHeaders"})
 public class PaymentWebhookLog extends BaseAuditableEntity {
 
     @NotNull

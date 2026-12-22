@@ -47,22 +47,25 @@ class AdminConfigServiceImplTest {
     AdminConfigServiceImpl service;
     final Instant now = Instant.parse("2026-11-22T12:00:00Z");
     final AdminCommandContext cmd = new AdminCommandContext(
-        new AdminPrincipal(UUID.randomUUID(), "root@kalos.io", Set.of(AdminRole.SUPER_ADMIN)),
-        new AdminRequestContext("10.0.0.1", "JUnit"), "corr-12345678");
+            new AdminPrincipal(UUID.randomUUID(), "root@kalos.io", Set.of(AdminRole.SUPER_ADMIN)),
+            new AdminRequestContext("10.0.0.1", "JUnit"), "corr-12345678");
 
     @BeforeEach
     void setUp() {
         service = new AdminConfigServiceImpl(systemConfigService, changeRepository, auditService, Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    private void stubLockedEntries() {
         when(systemConfigService.lockEntries(any())).thenReturn(List.of(
-            new SystemConfigEntry(ConfigRules.MIN_AMOUNT, "1000", now),
-            new SystemConfigEntry(ConfigRules.MAX_AMOUNT, "200000", now),
-            new SystemConfigEntry(ConfigRules.DEPOSIT_TIMEOUT, "30", now)));
+                new SystemConfigEntry(ConfigRules.MIN_AMOUNT, "1000", now),
+                new SystemConfigEntry(ConfigRules.MAX_AMOUNT, "200000", now),
+                new SystemConfigEntry(ConfigRules.DEPOSIT_TIMEOUT, "30", now)));
     }
 
     @Test
     void a_key_outside_the_whitelist_is_refused_traced_as_denied_and_never_written() {
         assertThatThrownBy(() -> service.update(cmd, "COINPAYMENTS_PRIVATE_KEY", new UpdateConfigRequest("x", "test")))
-            .isInstanceOf(AdminConfigException.class);
+                .isInstanceOf(AdminConfigException.class);
 
         verify(systemConfigService, never()).applyValue(any(), any());
         verify(changeRepository, never()).save(any());
@@ -74,8 +77,10 @@ class AdminConfigServiceImplTest {
 
     @Test
     void a_value_out_of_bounds_is_refused_and_traced_without_any_write() {
+        stubLockedEntries();
+
         assertThatThrownBy(() -> service.update(cmd, ConfigRules.DEPOSIT_TIMEOUT, new UpdateConfigRequest("4", "trop court")))
-            .isInstanceOf(AdminConfigException.class);
+                .isInstanceOf(AdminConfigException.class);
 
         verify(systemConfigService, never()).applyValue(any(), any());
         verify(changeRepository, never()).save(any());
@@ -84,15 +89,18 @@ class AdminConfigServiceImplTest {
 
     @Test
     void min_above_the_current_max_is_refused() {
+        stubLockedEntries();
+
         assertThatThrownBy(() -> service.update(cmd, ConfigRules.MIN_AMOUNT, new UpdateConfigRequest("300000", "test")))
-            .isInstanceOf(AdminConfigException.class).hasMessageContaining("maximum");
+                .isInstanceOf(AdminConfigException.class).hasMessageContaining("maximum");
         verify(systemConfigService, never()).applyValue(any(), any());
     }
 
     @Test
     void a_valid_change_writes_the_history_and_the_audit_in_the_same_transaction() {
+        stubLockedEntries();
         when(systemConfigService.applyValue(eq(ConfigRules.DEPOSIT_TIMEOUT), eq("45")))
-            .thenReturn(new SystemConfigEntry(ConfigRules.DEPOSIT_TIMEOUT, "45", now));
+                .thenReturn(new SystemConfigEntry(ConfigRules.DEPOSIT_TIMEOUT, "45", now));
 
         var response = service.update(cmd, ConfigRules.DEPOSIT_TIMEOUT, new UpdateConfigRequest("45", "allonger l'attente"));
 
@@ -112,6 +120,8 @@ class AdminConfigServiceImplTest {
 
     @Test
     void the_same_value_in_another_format_is_a_no_op_without_history_or_audit() {
+        stubLockedEntries();
+
         var response = service.update(cmd, ConfigRules.DEPOSIT_TIMEOUT, new UpdateConfigRequest("0030", "rien"));
 
         assertThat(response.value()).isEqualTo("30");

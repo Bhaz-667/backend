@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
  *  - TRC20 : Base58Check complet (préfixe 0x41, 25 octets, somme de contrôle double SHA-256).
  *  - BEP20 : format 0x + 40 hexadécimaux, adresse nulle refusée. La somme de contrôle EIP-55
  *    (Keccak-256, absent du JDK) n'est PAS vérifiée : limite documentée.
+ *  - LTCT (testnet) : autorisé uniquement lorsque allowLtctTestnet vaut true (profil mock-mm).
  */
 public final class CryptoAddressValidator {
 
@@ -21,6 +22,9 @@ public final class CryptoAddressValidator {
     private static final BigInteger BASE = BigInteger.valueOf(58);
     private static final Pattern BEP20_PATTERN = Pattern.compile("^0x[0-9a-fA-F]{40}$");
     private static final Pattern BEP20_ZERO = Pattern.compile("^0x0{40}$");
+    private static final Pattern LTCT_PATTERN = Pattern.compile(
+            "^(?:[mnQ2][1-9A-HJ-NP-Za-km-z]{25,34}|tltc1[0-9a-zA-Z]{25,90})$"
+    );
     private static final int TRON_PREFIX = 0x41;
     private static final int TRON_DECODED_LENGTH = 25;
 
@@ -28,12 +32,19 @@ public final class CryptoAddressValidator {
     }
 
     public static boolean isValid(CryptoNetworkCode network, String address) {
+        return isValid(network, address, false);
+    }
+
+    public static boolean isValid(CryptoNetworkCode network, String address, boolean allowLtctTestnet) {
         if (network == null || address == null) {
             return false;
         }
         String candidate = address.trim();
         if (!candidate.equals(address)) {
             return false; // pas de correction silencieuse d'une adresse saisie
+        }
+        if (allowLtctTestnet && LTCT_PATTERN.matcher(candidate).matches()) {
+            return true;
         }
         return switch (network) {
             case USDT_TRC20 -> isValidTron(candidate);

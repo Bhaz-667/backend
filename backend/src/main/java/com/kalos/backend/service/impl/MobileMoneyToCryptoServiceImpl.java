@@ -1,5 +1,7 @@
 package com.kalos.backend.service.impl;
 
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import com.kalos.backend.dto.request.MobileMoneyToCryptoInitiateRequest;
 import com.kalos.backend.dto.request.MobileMoneyToCryptoQuoteRequest;
 import com.kalos.backend.dto.response.MobileMoneyToCryptoInitiationResponse;
@@ -69,6 +71,7 @@ public class MobileMoneyToCryptoServiceImpl implements MobileMoneyToCryptoServic
     private final MobileMoneyToCryptoMapper mapper;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
+    private final Environment environment;
 
     @Override
     public MobileMoneyToCryptoQuoteResponse computeQuote(MobileMoneyToCryptoQuoteRequest request) {
@@ -91,7 +94,8 @@ public class MobileMoneyToCryptoServiceImpl implements MobileMoneyToCryptoServic
         blacklistService.assertIpAddressAllowed(originIpAddress);
 
         CryptoNetwork network = resolveActiveNetwork(request.cryptoNetworkCode());
-        if (!CryptoAddressValidator.isValid(network.getNetworkCode(), request.receptionAddress())) {
+        boolean allowLtctTestnet = environment.acceptsProfiles(Profiles.of("mock-mm"));
+        if (!CryptoAddressValidator.isValid(network.getNetworkCode(), request.receptionAddress(), allowLtctTestnet)) {
             throw new InvalidReceptionAddressException(network.getDisplayName());
         }
         amountBoundsValidator.assertWithinBounds(request.amountFcfa());

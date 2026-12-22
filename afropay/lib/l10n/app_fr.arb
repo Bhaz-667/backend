@@ -1,0 +1,11 @@
+{
+  "@@locale": "fr",
+  "appName": "KALOS",
+  "sendMoney": "Envoyer",
+  "sendMoneyDesc": "Crypto vers Mobile Money",
+  "payBills": "Payer une facture",
+  "payBillsDesc": "Électricité, eau, télécoms...",
+  "comingSoonTitle": "Bientôt disponible",
+  "comingSoonMessage": "Le paiement de factures arrive très prochainement.",
+  "ok": "OK"
+}

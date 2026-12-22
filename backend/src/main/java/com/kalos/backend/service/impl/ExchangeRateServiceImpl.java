@@ -12,8 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 
 /**
  * Porte d'entrée unique du taux actif pour les devis et les initiations. Un taux plus ancien
@@ -39,6 +41,14 @@ public class ExchangeRateServiceImpl implements ExchangeRateService {
 
         assertFresh(rate);
         return rate;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Instant> findActiveRateFetchedAt() {
+        return exchangeRateRepository
+                .findFirstByBaseCurrencyAndQuoteCurrencyAndIsActiveTrueOrderByEffectiveFromDesc("USDT", "XOF")
+                .map(ExchangeRate::getEffectiveFrom);
     }
 
     private void assertFresh(ExchangeRate rate) {

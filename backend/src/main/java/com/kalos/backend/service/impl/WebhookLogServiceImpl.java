@@ -5,6 +5,7 @@ import com.kalos.backend.entity.Transaction;
 import com.kalos.backend.enums.WebhookSource;
 import com.kalos.backend.enums.WebhookStatus;
 import com.kalos.backend.repository.PaymentWebhookLogRepository;
+import com.kalos.backend.repository.TransactionRepository;
 import com.kalos.backend.service.WebhookLogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +28,7 @@ import java.util.UUID;
 public class WebhookLogServiceImpl implements WebhookLogService {
 
     private final PaymentWebhookLogRepository paymentWebhookLogRepository;
+    private final TransactionRepository transactionRepository;
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -60,7 +62,10 @@ public class WebhookLogServiceImpl implements WebhookLogService {
     @Transactional
     public void attachTransaction(UUID logId, Transaction transaction) {
         paymentWebhookLogRepository.findById(logId).ifPresent(logEntry -> {
-            logEntry.setTransaction(transaction);
+            Transaction managedRef = (transaction != null && transaction.getId() != null)
+                    ? transactionRepository.getReferenceById(transaction.getId())
+                    : null;
+            logEntry.setTransaction(managedRef);
             paymentWebhookLogRepository.save(logEntry);
         });
     }

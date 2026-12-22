@@ -20,6 +20,7 @@ public enum AuditActionType {
     RESOLVE_MANUAL_REVIEW,
     REFUND_MARK_PAID,
     RETRY_RECONCILIATION,
+    TRANSACTION_NOTE,
 
     // --- Configuration et conformité ---
     UPDATE_CONFIG,

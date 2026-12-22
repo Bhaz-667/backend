@@ -1,6 +1,7 @@
 package com.kalos.backend.client.coinpayments;
 
 import com.kalos.backend.client.coinpayments.dto.CoinPaymentsAddressResult;
+import com.kalos.backend.config.CoinPaymentsProperties;
 import com.kalos.backend.entity.CryptoNetwork;
 import com.kalos.backend.exception.ExternalProviderException;
 import com.kalos.backend.service.DepositAddressAllocationService;
@@ -22,10 +23,12 @@ import org.springframework.stereotype.Service;
 public class CoinPaymentsDepositAddressAllocationServiceImpl implements DepositAddressAllocationService {
 
     private final CoinPaymentsClient coinPaymentsClient;
+    private final CoinPaymentsProperties properties;
 
     @Override
     public String allocateDepositAddress(CryptoNetwork cryptoNetwork) {
-        String currencyCode = CoinPaymentsCurrencyCodeMapper.toCoinPaymentsCode(cryptoNetwork.getNetworkCode());
+        String currencyCode = CoinPaymentsCurrencyCodeMapper.toCoinPaymentsCode(
+                cryptoNetwork.getNetworkCode(), properties.getCoinCodes());
 
         try {
             CoinPaymentsAddressResult result = coinPaymentsClient.getCallbackAddress(currencyCode);

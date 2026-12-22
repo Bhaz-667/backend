@@ -1,0 +1,32 @@
+name: kalos_app
+description: "Kalos application"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # Navigation déclarative, sans bottom bar, gère bien les flux multi-étapes (Send Money)
+  go_router: ^14.6.2
+  # i18n FR/EN
+  intl: ^0.20.2
+  # Typographie sobre type fintech (Inter / Poppins) sans gérer les assets .ttf à la main
+  google_fonts: ^6.2.1
+  # Icônes/logo vectoriels (header, boutons d'action)
+  flutter_svg: ^2.0.10+1
+  # Carousel publicitaire horizontal de l'accueil
+  carousel_slider: ^5.0.0
+  qr_flutter: ^4.1.0
+  cupertino_icons: ^1.0.8
+
+flutter:
+  uses-material-design: true
+  generate: true
+  # assets:
+  #   - assets/images/
+  #   - assets/icons/

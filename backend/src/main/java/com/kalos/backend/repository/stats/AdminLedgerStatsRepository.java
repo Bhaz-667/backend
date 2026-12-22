@@ -36,11 +36,13 @@ public interface AdminLedgerStatsRepository extends Repository<TransactionLedger
     /** Créances REFUND_PAYABLE nettes par réseau et devise. Le filtrage des soldes positifs est fait côté Java. */
     @Query("""
         select new com.kalos.backend.repository.stats.RefundPayableRow(
-            t.cryptoNetworkCode, l.currency,
+            cn.networkCode, l.currency,
             sum(case when l.entryType = com.kalos.backend.enums.LedgerEntryType.CREDIT then l.amount else -l.amount end))
-        from TransactionLedger l join l.transaction t
+        from TransactionLedger l
+        join l.transaction t
+        join t.cryptoNetwork cn
         where l.accountCode = com.kalos.backend.enums.LedgerAccountCode.REFUND_PAYABLE
-        group by t.cryptoNetworkCode, l.currency
+        group by cn.networkCode, l.currency
         """)
     List<RefundPayableRow> openRefundPayable();
 }
