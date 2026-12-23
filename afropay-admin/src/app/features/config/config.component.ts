@@ -2,84 +2,211 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
-import { DropdownModule } from 'primeng/dropdown';
-import { InputSwitchModule } from 'primeng/inputswitch';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { TabViewModule } from 'primeng/tabview';
-import { TableModule } from 'primeng/table';
+import { InputTextareaModule } from 'primeng/inputtextarea';
+import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { AdminApiService } from '../../core/services/admin-api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { AuditLog, BlacklistEntry, Channel, ConfigParam } from '../../core/models';
-import { StatusBadgeComponent } from '../../shared/components/status-badge.component';
+import { AdminPage, ConfigChange, ConfigParameter } from '../../core/models';
 
 @Component({
   selector: 'app-config', standalone: true,
-  imports: [DatePipe, FormsModule, ButtonModule, DropdownModule, InputSwitchModule, InputTextModule, TabViewModule, TableModule, StatusBadgeComponent],
+  imports: [DatePipe, FormsModule, ButtonModule, DialogModule, InputTextModule, InputTextareaModule, TableModule],
   template: `
-  <h1>Configuration</h1><p class="sub">{{ canEdit() ? 'Toute modification est auditée.' : 'Lecture seule pour votre rôle.' }} Les clés API et secrets ne sont jamais gérés ici.</p>
-  <p-tabView>
-    <p-tabPanel header="Canaux">
-      <div class="banner warn">Ne rouvrez les retraits d’un réseau qu’après preuve que le fournisseur permet le transfert sortant.</div>
-      <p-table [value]="channels()">
-        <ng-template pTemplate="header"><tr><th>Canal</th><th>Type</th><th>Dépôts / encaissements</th><th>Retraits / décaissements</th><th>Confirmations</th></tr></ng-template>
-        <ng-template pTemplate="body" let-c><tr><td>{{ c.label }}<div class="mono sub" style="margin:0">{{ c.code }}</div></td><td>{{ c.kind }}</td>
-          <td><p-inputSwitch [(ngModel)]="c.depositsEnabled" [disabled]="!canEdit()" (onChange)="saveChannel(c)" /></td>
-          <td><p-inputSwitch [(ngModel)]="c.withdrawalsEnabled" [disabled]="!canEdit()" (onChange)="saveChannel(c)" /></td><td class="mono">{{ c.confirmations ?? '—' }}</td></tr></ng-template>
-      </p-table>
-    </p-tabPanel>
-    <p-tabPanel header="Paramètres">
-      <p-table [value]="params()">
-        <ng-template pTemplate="header"><tr><th>Clé</th><th>Valeur</th><th></th></tr></ng-template>
-        <ng-template pTemplate="body" let-p><tr><td class="mono">{{ p.key }}</td><td><input pInputText class="mono" [(ngModel)]="p.value" [disabled]="!canEdit()" /></td>
-          <td>@if (canEdit()) { <p-button label="Enregistrer" size="small" (onClick)="saveParam(p)" /> }</td></tr></ng-template>
-      </p-table>
-      <p class="sub" style="margin-top:12px">Une nouvelle commission ou un nouveau plafond ne s’applique qu’aux transactions futures.</p>
-    </p-tabPanel>
-    <p-tabPanel header="Liste noire">
+  <div class="page">
+    <div class="page-header">
+      <div>
+        <span class="eyebrow">Administration</span>
+        <h1 class="page-title">Configuration</h1>
+        <p class="page-sub">Paramètres administrables de la liste blanche. Les clés API et secrets ne sont jamais exposés ici.</p>
+      </div>
+    </div>
+
+    <div class="permission-note">
+      <i class="pi" [class]="canEdit() ? 'pi-check-circle' : 'pi-lock'"></i>
       @if (canEdit()) {
-        <div class="row panel">
-          <div class="field"><label>Type</label><p-dropdown [options]="types" [(ngModel)]="nb.type" /></div>
-          <div class="field"><label>Valeur</label><input pInputText class="mono" [(ngModel)]="nb.value" /></div>
-          <div class="field"><label>Sévérité</label><p-dropdown [options]="['LOW','MEDIUM','HIGH']" [(ngModel)]="nb.severity" /></div>
-          <div class="field" style="flex:1"><label>Motif obligatoire</label><input pInputText [(ngModel)]="nb.reason" /></div>
-          <p-button label="Ajouter" [disabled]="!nb.value.trim() || nb.reason.trim().length < 5" (onClick)="addBl()" />
+        <span><strong>Modification autorisée</strong> — chaque changement exige un motif et est journalisé dans l'audit.</span>
+      } @else {
+        <span><strong>Lecture seule</strong> — la modification est réservée au rôle SUPER_ADMIN.</span>
+      }
+    </div>
+
+    <section class="panel flush">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">Paramètres système</div>
+          <div class="panel-sub">{{ params().length }} paramètre{{ params().length > 1 ? 's' : '' }} exposé{{ params().length > 1 ? 's' : '' }} par l'API.</div>
+        </div>
+      </div>
+      <p-table [value]="params()" [loading]="loading()" [paginator]="true" [rows]="15" styleClass="p-datatable-sm">
+        <ng-template pTemplate="header"><tr>
+          <th>Clé</th><th>Valeur</th><th>Type</th><th class="right">Bornes</th><th>Unité</th><th>Description</th><th>Dernière modification</th><th class="right">Actions</th>
+        </tr></ng-template>
+        <ng-template pTemplate="body" let-p>
+          <tr>
+            <td class="mono key">{{ p.key }}</td>
+            <td class="mono value">{{ p.value ?? '—' }}</td>
+            <td class="mono">{{ p.type }}</td>
+            <td class="right num">
+              @if (p.min !== undefined || p.max !== undefined) {
+                {{ p.min ?? '−∞' }} … {{ p.max ?? '+∞' }}
+              } @else { <span class="faint">—</span> }
+            </td>
+            <td>{{ p.unit ?? '—' }}</td>
+            <td class="desc">{{ p.description ?? '—' }}</td>
+            <td class="nowrap num">{{ p.updatedAt ? (p.updatedAt | date:'dd/MM/yy HH:mm:ss') : '—' }}</td>
+            <td class="right">
+              <div class="cell-actions">
+                @if (canEdit()) {
+                  <p-button label="Modifier" size="small" icon="pi pi-pencil" [text]="true" (onClick)="openEdit(p)" />
+                }
+                <p-button label="Historique" size="small" severity="secondary" [outlined]="true" (onClick)="openHistory(p)" />
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage"><tr><td colspan="8" class="empty-cell">Aucun paramètre administrable.</td></tr></ng-template>
+      </p-table>
+    </section>
+
+    <p-dialog [visible]="!!cur()" (visibleChange)="cur.set(null)" [modal]="true" [style]="{width:'min(560px,95vw)'}"
+      header="Modifier le paramètre">
+      @if (cur(); as p) {
+        <dl class="kv compact">
+          <dt>Clé</dt><dd class="mono">{{ p.key }}</dd>
+          <dt>Description</dt><dd>{{ p.description ?? '—' }}</dd>
+          <dt>Type / bornes</dt><dd class="mono">{{ p.type }} {{ p.min ?? '' }} … {{ p.max ?? '' }} {{ p.unit ?? '' }}</dd>
+          <dt>Valeur actuelle</dt><dd class="mono">{{ p.value ?? '—' }}</dd>
+        </dl>
+        <div class="field" style="margin-top:14px">
+          <label for="cfg-value">Nouvelle valeur (30 caractères max.)</label>
+          <input id="cfg-value" pInputText class="mono" maxlength="30" [(ngModel)]="editValue" />
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label for="cfg-reason">Motif obligatoire (journalisé dans l'audit, 500 caractères max.)</label>
+          <textarea id="cfg-reason" pInputTextarea rows="3" maxlength="500" [(ngModel)]="editReason"></textarea>
+        </div>
+        <div class="dialog-actions">
+          <p-button label="Annuler" severity="secondary" [text]="true" (onClick)="cur.set(null)" />
+          <p-button label="Enregistrer" icon="pi pi-check" [loading]="busy()"
+            [disabled]="!canSave()" (onClick)="save()" />
         </div>
       }
-      <p-table [value]="blacklist()">
-        <ng-template pTemplate="header"><tr><th>Type</th><th>Valeur</th><th>Sévérité</th><th>Motif</th><th>Actif</th><th></th></tr></ng-template>
-        <ng-template pTemplate="body" let-b><tr><td>{{ b.type }}</td><td class="mono">{{ b.value }}</td><td><app-status-badge [status]="b.severity" /></td><td>{{ b.reason }}</td><td>{{ b.active ? 'Oui' : 'Non' }}</td>
-          <td>@if (canEdit() && b.active) { <p-button label="Désactiver" size="small" severity="danger" [outlined]="true" (onClick)="deact(b)" /> }</td></tr></ng-template>
+    </p-dialog>
+
+    <p-dialog [visible]="!!histKey()" (visibleChange)="closeHistory($event)" [modal]="true" [style]="{width:'min(900px,96vw)'}"
+      [header]="'Historique — ' + (histKey() ?? '')">
+      <p-table [value]="history()?.content ?? []" [lazy]="true" [paginator]="true" [rows]="20"
+        [totalRecords]="history()?.totalElements ?? 0" [first]="histPage() * 20"
+        [loading]="histLoading()" (onLazyLoad)="onHistoryLazy($event)" styleClass="p-datatable-sm">
+        <ng-template pTemplate="header"><tr>
+          <th>Date</th><th>Ancienne valeur</th><th>Nouvelle valeur</th><th>Motif</th><th>Admin (ID)</th>
+        </tr></ng-template>
+        <ng-template pTemplate="body" let-c>
+          <tr>
+            <td class="nowrap num">{{ c.changedAt | date:'dd/MM/yy HH:mm:ss' }}</td>
+            <td class="mono">{{ c.oldValue ?? '—' }}</td>
+            <td class="mono">{{ c.newValue ?? '—' }}</td>
+            <td>{{ c.reason ?? '—' }}</td>
+            <td class="mono">{{ c.adminId ?? '—' }}</td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage"><tr><td colspan="5" class="empty-cell">Aucune modification enregistrée pour ce paramètre.</td></tr></ng-template>
       </p-table>
-    </p-tabPanel>
-    <p-tabPanel header="Journal d’audit">
-      <p-table [value]="audit()" [paginator]="true" [rows]="10">
-        <ng-template pTemplate="header"><tr><th>Date</th><th>Admin</th><th>Action</th><th>Entité</th><th>Résultat</th><th>Motif</th><th>IP</th></tr></ng-template>
-        <ng-template pTemplate="body" let-a><tr><td>{{ a.at | date:'dd/MM/yy HH:mm:ss' }}</td><td>{{ a.admin }}</td><td class="mono">{{ a.action }}</td><td class="mono">{{ a.entity }}</td>
-          <td><app-status-badge [status]="a.outcome === 'SUCCESS' ? 'COMPLETED' : 'FAILED'" /></td><td>{{ a.reason ?? '' }}</td><td class="mono">{{ a.ip }}</td></tr></ng-template>
-      </p-table>
-    </p-tabPanel>
-  </p-tabView>`
+    </p-dialog>
+  </div>`,
+  styles: [`
+  .key { color: var(--text); font-weight: 500; }
+  .value { color: var(--brand); font-weight: 600; }
+  .desc { max-width: 320px; color: var(--text-secondary); font-size: 12.5px; }
+  .cell-actions { display: inline-flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .empty-cell { text-align: center; color: var(--text-muted); padding: 24px !important; }
+  `]
 })
 export class ConfigComponent implements OnInit {
-  private api = inject(AdminApiService); private auth = inject(AuthService); private notif = inject(NotificationService);
-  channels = signal<Channel[]>([]); params = signal<ConfigParam[]>([]); blacklist = signal<BlacklistEntry[]>([]); audit = signal<AuditLog[]>([]);
-  types: BlacklistEntry['type'][] = ['WALLET_ADDRESS', 'PHONE_NUMBER', 'IP_ADDRESS'];
-  nb = { type: 'WALLET_ADDRESS' as BlacklistEntry['type'], value: '', severity: 'MEDIUM' as BlacklistEntry['severity'], reason: '' };
-  canEdit = (): boolean => this.auth.hasRole('SUPER_ADMIN');
-  ngOnInit(): void { this.load(); }
+  private api = inject(AdminApiService);
+  private auth = inject(AuthService);
+  private notif = inject(NotificationService);
+
+  params = signal<ConfigParameter[]>([]);
+  loading = signal(true);
+
+  cur = signal<ConfigParameter | null>(null);
+  editValue = '';
+  editReason = '';
+  busy = signal(false);
+
+  histKey = signal<string | null>(null);
+  history = signal<AdminPage<ConfigChange> | null>(null);
+  histPage = signal(0);
+  histLoading = signal(false);
+
+  canEdit = (): boolean => this.auth.can('config.update');
+  canSave = (): boolean => this.editValue.trim().length > 0 && this.editReason.trim().length > 0;
+
+  ngOnInit(): void {
+    this.load();
+  }
+
   load(): void {
-    this.api.channels().subscribe(r => this.channels.set(r)); this.api.params().subscribe(r => this.params.set(r));
-    this.api.blacklist().subscribe(r => this.blacklist.set(r)); this.api.auditLogs().subscribe(r => this.audit.set(r));
+    this.loading.set(true);
+    this.api.configParams().subscribe({
+      next: p => { this.params.set(p); this.loading.set(false); },
+      error: () => this.loading.set(false)
+    });
   }
-  saveChannel(c: Channel): void { this.api.updateChannel(c).subscribe(() => { this.notif.success(`Canal ${c.code} mis à jour.`); this.load(); }); }
-  saveParam(p: ConfigParam): void {
-    const n = Number(p.value);
-    if (!p.value.trim() || Number.isNaN(n) || n < 0) { this.notif.error('Valeur numérique positive requise.'); return; }
-    if (p.key === 'COMMISSION_RATE' && n > 0.1) { this.notif.error('Commission limitée à 10 % maximum.'); return; }
-    if (p.key === 'TRANSACTION_MAX_AMOUNT_FCFA' && !Number.isInteger(n)) { this.notif.error('Le plafond doit être un entier.'); return; }
-    this.api.updateParam(p.key, p.value.trim()).subscribe(() => { this.notif.success(`${p.key} enregistré.`); this.load(); });
+
+  openEdit(p: ConfigParameter): void {
+    this.editValue = p.value ?? '';
+    this.editReason = '';
+    this.cur.set(p);
   }
-  addBl(): void { this.api.addBlacklist({ ...this.nb, value: this.nb.value.trim(), reason: this.nb.reason.trim() }).subscribe(() => { this.nb.value = ''; this.nb.reason = ''; this.notif.success('Entrée ajoutée.'); this.load(); }); }
-  deact(b: BlacklistEntry): void { this.api.deactivateBlacklist(b.id).subscribe(() => { this.notif.success('Entrée désactivée.'); this.load(); }); }
+
+  save(): void {
+    const p = this.cur();
+    if (!p || !this.canSave()) return;
+    this.busy.set(true);
+    this.api.updateConfig(p.key, this.editValue.trim(), this.editReason.trim()).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.cur.set(null);
+        this.notif.success(`${p.key} mis à jour et audité.`);
+        this.load();
+      },
+      error: () => this.busy.set(false)
+    });
+  }
+
+  openHistory(p: ConfigParameter): void {
+    this.histKey.set(p.key);
+    this.history.set(null);
+    this.histPage.set(0);
+    this.loadHistory(p.key, 0);
+  }
+
+  closeHistory(visible: boolean): void {
+    if (!visible) {
+      this.histKey.set(null);
+      this.history.set(null);
+    }
+  }
+
+  onHistoryLazy(event: TableLazyLoadEvent): void {
+    const key = this.histKey();
+    if (!key) return;
+    const rows = event.rows ?? 20;
+    const first = event.first ?? 0;
+    this.loadHistory(key, Math.floor(first / rows));
+  }
+
+  private loadHistory(key: string, page: number): void {
+    this.histLoading.set(true);
+    this.api.configHistory(key, page, 20).subscribe({
+      next: h => { this.history.set(h); this.histPage.set(h.page); this.histLoading.set(false); },
+      error: () => this.histLoading.set(false)
+    });
+  }
 }
