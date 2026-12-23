@@ -32,6 +32,26 @@ springdoc:
     path: /v3/api-docs
 
 kalos:
+  cors:
+    allowed-origins: "${KALOS_CORS_ALLOWED_ORIGINS:http://localhost:4200}"
+    allowed-origin-patterns: "${KALOS_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}"
+    allowed-methods:
+      - GET
+      - POST
+      - PUT
+      - PATCH
+      - DELETE
+      - OPTIONS
+    allowed-headers:
+      - Authorization
+      - Content-Type
+      - Idempotency-Key
+      - Accept
+      - ngrok-skip-browser-warning
+    exposed-headers:
+      - Retry-After
+    allow-credentials: true
+    max-age: 3600
   coinpayments:
     base-url: ${COINPAYMENTS_BASE_URL:https://www.coinpayments.net/api.php}
     public-key: ${COINPAYMENTS_PUBLIC_KEY:}
