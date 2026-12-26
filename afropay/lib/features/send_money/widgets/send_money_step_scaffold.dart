@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/app_strings.dart';
 import 'step_progress_bar.dart';
 
 class SendMoneyStepScaffold extends StatelessWidget {
@@ -21,6 +23,7 @@ class SendMoneyStepScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -30,13 +33,16 @@ class SendMoneyStepScaffold extends StatelessWidget {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: AppColors.textPrimary,
+                    ),
                     onPressed: () => context.pop(),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      "Envoyer de l'argent",
-                      style: TextStyle(
+                      s.t('send.headerTitle'),
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
@@ -60,7 +66,10 @@ class SendMoneyStepScaffold extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Étape $stepIndex sur 3',
+                    s.t('send.stepOf', {
+                      'current': '$stepIndex',
+                      'total': '3',
+                    }),
                     style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 12,
@@ -102,7 +111,10 @@ class SendMoneyStepScaffold extends StatelessWidget {
                   ),
                   child: Text(
                     primaryButtonLabel,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

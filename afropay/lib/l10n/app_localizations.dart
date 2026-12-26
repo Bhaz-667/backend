@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appName.
   ///
   /// In fr, this message translates to:
-  /// **'KALOS'**
+  /// **'AfroPay'**
   String get appName;
 
   /// No description provided for @sendMoney.

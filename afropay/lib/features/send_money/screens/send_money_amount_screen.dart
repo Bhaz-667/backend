@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+
+import 'package:kalos_app/core/localization/app_strings.dart';
 import 'package:kalos_app/features/send_money/presentation/controllers/send_money_scope.dart';
 import '../widgets/send_money_step_scaffold.dart';
 import '../widgets/amount_input_field.dart';
@@ -22,11 +24,13 @@ class _SendMoneyAmountScreenState extends State<SendMoneyAmountScreen> {
   @override
   void initState() {
     super.initState();
-    final data = SendMoneyScope.read(context).data;
-    _amount = data.amount;
-    _phone = data.recipientPhone;
+    final controller = SendMoneyScope.read(context);
+    _amount = controller.amountFcfa;
+    _phone = controller.recipientPhoneInput;
     _amountController = TextEditingController(
-      text: _amount == 0 ? '' : NumberFormat.decimalPattern('fr').format(_amount),
+      text: _amount <= 0
+          ? ''
+          : NumberFormat.decimalPattern('fr').format(_amount),
     );
     _phoneController = TextEditingController(text: _phone);
   }
@@ -38,9 +42,6 @@ class _SendMoneyAmountScreenState extends State<SendMoneyAmountScreen> {
     super.dispose();
   }
 
-  bool get _isValid =>
-      _amount >= 100 && _amount <= 200000 && _phone.trim().length >= 8;
-
   void _onContinue() {
     final controller = SendMoneyScope.read(context);
     controller.setAmount(_amount);
@@ -50,23 +51,44 @@ class _SendMoneyAmountScreenState extends State<SendMoneyAmountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final controller = SendMoneyScope.of(context);
+    final s = context.s;
+    final isValid = controller.isAmountValid && controller.isPhoneValid;
+
     return SendMoneyStepScaffold(
       stepIndex: 1,
-      stepSubtitle: 'Saisissez les informations du transfert',
-      primaryButtonLabel: 'Continuer',
-      onPrimaryPressed: _isValid ? _onContinue : null,
+      stepSubtitle: s.t('send.step1Subtitle'),
+      primaryButtonLabel: s.t('send.continue'),
+      onPrimaryPressed: isValid ? _onContinue : null,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AmountInputField(
             controller: _amountController,
-            onChanged: (value) => setState(() => _amount = value),
+            onChanged: (value) {
+              setState(() => _amount = value);
+              controller.setAmount(value);
+            },
           ),
           const SizedBox(height: 24),
           RecipientPhoneField(
             controller: _phoneController,
-            onChanged: (value) => setState(() => _phone = value),
+            onChanged: (value) {
+              setState(() => _phone = value);
+              controller.setRecipientPhone(value);
+            },
           ),
+          if (!isValid && (_amount > 0 || _phone.trim().isNotEmpty)) ...[
+            const SizedBox(height: 16),
+            Text(
+              s.t('send.invalidForm'),
+              style: const TextStyle(
+                color: Color(0xFFB45309),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
       ),
     );

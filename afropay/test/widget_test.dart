@@ -1,30 +1,43 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:kalos_app/main.dart';
+import 'package:kalos_app/core/models/api_models.dart';
+import 'package:kalos_app/core/utils/formatters.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('Parsing tolérant des DTOs', () {
+    test('parseDecimal accepte num et String', () {
+      expect(parseDecimal(12), 12.0);
+      expect(parseDecimal(12.5), 12.5);
+      expect(parseDecimal('12.3456'), 12.3456);
+      expect(parseDecimal('abc'), isNull);
+      expect(parseDecimal(null), isNull);
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('CryptoNetworkDto tolère les champs absents', () {
+      final dto = CryptoNetworkDto.fromJson({
+        'networkCode': 'USDT_TRC20',
+        'estimatedNetworkFee': '1.2500',
+        'isActive': true,
+      });
+      expect(dto.networkCode, 'USDT_TRC20');
+      expect(dto.estimatedNetworkFee, 1.25);
+      expect(dto.displayName, isNull);
+      expect(dto.isActiveOrDefault, isTrue);
+    });
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  group('Normalisation des saisies', () {
+    test('normalizePhoneE164 convertit un numéro local', () {
+      expect(normalizePhoneE164('90 12 34 56'), '+22890123456');
+      expect(normalizePhoneE164('+22890123456'), '+22890123456');
+      expect(normalizePhoneE164('22890123456'), '+22890123456');
+      expect(isValidE164Phone('+22890123456'), isTrue);
+      expect(isValidE164Phone('90123456'), isFalse);
+    });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    test('normalizeReferenceInput nettoie espaces et casse', () {
+      expect(normalizeReferenceInput(' kal-7xj9 K2QM '), 'KAL-7XJ9K2QM');
+      expect(isValidReferenceFormat('KAL-7XJ9K2QM'), isTrue);
+      expect(isValidReferenceFormat('KAL-123'), isFalse);
+    });
   });
 }

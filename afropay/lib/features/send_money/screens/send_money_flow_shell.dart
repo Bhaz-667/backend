@@ -17,6 +17,7 @@ class _SendMoneyFlowShellState extends State<SendMoneyFlowShell> {
   void initState() {
     super.initState();
     _controller = SendMoneyController();
+    _controller.loadReferenceData();
   }
 
   @override

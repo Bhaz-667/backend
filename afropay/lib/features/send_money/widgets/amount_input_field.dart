@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class AmountInputField extends StatelessWidget {
   final TextEditingController controller;
@@ -15,12 +16,13 @@ class AmountInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Montant',
-          style: TextStyle(
+        Text(
+          s.t('send.amountLabel'),
+          style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -41,7 +43,6 @@ class AmountInputField extends StatelessWidget {
                   controller: controller,
                   keyboardType: TextInputType.number,
                   inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
                     _ThousandsSeparatorInputFormatter(),
                   ],
                   style: const TextStyle(
@@ -71,9 +72,12 @@ class AmountInputField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'De 100 à 200.000',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        Text(
+          s.t('send.amountRange'),
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12,
+          ),
         ),
       ],
     );
@@ -81,13 +85,13 @@ class AmountInputField extends StatelessWidget {
 }
 
 class _ThousandsSeparatorInputFormatter extends TextInputFormatter {
-  final NumberFormat _formatter = NumberFormat.decimalPattern('fr');
+  final _formatter = _NumberFormatProxy();
 
   @override
   TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue,
-      TextEditingValue newValue,
-      ) {
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     final digitsOnly = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (digitsOnly.isEmpty) return newValue.copyWith(text: '');
 
@@ -96,5 +100,21 @@ class _ThousandsSeparatorInputFormatter extends TextInputFormatter {
       text: newText,
       selection: TextSelection.collapsed(offset: newText.length),
     );
+  }
+}
+
+/// Formatage des milliers sans dépendre d'un locale au moment de la saisie.
+class _NumberFormatProxy {
+  String format(int value) {
+    final digits = value.toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      final remaining = digits.length - i;
+      if (i > 0 && remaining % 3 == 0) {
+        buffer.write(' ');
+      }
+      buffer.write(digits[i]);
+    }
+    return buffer.toString();
   }
 }

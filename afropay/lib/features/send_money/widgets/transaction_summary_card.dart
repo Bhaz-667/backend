@@ -1,51 +1,56 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
 import '../../../../core/constants/app_colors.dart';
-import 'package:kalos_app/features/send_money/data/models/send_money_data.dart';
+import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/detail_row.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/utils/formatters.dart';
 
 class TransactionSummaryCard extends StatelessWidget {
-  final SendMoneyData data;
+  final int amountFcfa;
+  final String phone;
+  final String networkLabel;
 
-  const TransactionSummaryCard({super.key, required this.data});
+  const TransactionSummaryCard({
+    super.key,
+    required this.amountFcfa,
+    required this.phone,
+    required this.networkLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final amountFormatted = NumberFormat.decimalPattern('fr').format(data.amount);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
+    final s = context.s;
+    return AppCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _row('Montant à envoyer', '$amountFormatted FCFA'),
-          const Divider(height: 20),
-          _row('Estimation', '${data.estimatedUsdt.toStringAsFixed(2)} USDT'),
-          const Divider(height: 20),
-          _row('Réseau choisi', data.networkLabel),
-          const Divider(height: 20),
-          _row('Destinataire', '${data.recipientDialCode} ${data.recipientPhone}'),
+          Text(
+            s.t('send.summaryTitle'),
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          DetailRow(
+            label: s.t('send.amountToSend'),
+            value: formatFcfa(amountFcfa),
+            emphasize: true,
+          ),
+          const Divider(height: 16, color: AppColors.border),
+          DetailRow(
+            label: s.t('send.recipientPhone'),
+            value: phone,
+          ),
+          const Divider(height: 16, color: AppColors.border),
+          DetailRow(
+            label: s.t('send.selectedNetwork'),
+            value: networkLabel,
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _row(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-        Text(
-          value,
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-            fontSize: 13,
-          ),
-        ),
-      ],
     );
   }
 }

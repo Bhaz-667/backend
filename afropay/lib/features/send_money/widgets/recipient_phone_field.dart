@@ -1,25 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/utils/formatters.dart';
 
 class RecipientPhoneField extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final String? label;
+  final String? helpText;
+  final String? hintText;
 
   const RecipientPhoneField({
     super.key,
     required this.controller,
     required this.onChanged,
+    this.label,
+    this.helpText,
+    this.hintText,
   });
 
   @override
   Widget build(BuildContext context) {
+    final s = context.s;
+    final normalized = normalizePhoneE164(controller.text);
+    final showNormalized = isValidE164Phone(normalized);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Numéro du destinataire',
-          style: TextStyle(
+        Text(
+          label ?? s.t('send.phoneLabel'),
+          style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -34,21 +47,22 @@ class RecipientPhoneField extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                child: Text('🇹🇬 +228', style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-              Container(width: 1, height: 24, color: AppColors.border),
               Expanded(
                 child: TextField(
                   controller: controller,
                   keyboardType: TextInputType.phone,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+                    LengthLimitingTextInputFormatter(24),
+                  ],
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                    hintText: '90 12 34 56',
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
+                    hintText: hintText ?? s.t('send.phoneHint'),
                   ),
                   onChanged: onChanged,
                 ),
@@ -57,13 +71,39 @@ class RecipientPhoneField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const Row(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.info_outline, size: 14, color: AppColors.textSecondary),
-            SizedBox(width: 6),
-            Text(
-              'Vérifiez bien le numéro du destinataire.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            const Icon(
+              Icons.info_outline,
+              size: 14,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    helpText ?? s.t('send.phoneHelp'),
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                  if (showNormalized) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      s.t('send.phoneNormalized', {'phone': normalized}),
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ],
         ),
